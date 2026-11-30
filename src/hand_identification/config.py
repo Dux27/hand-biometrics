@@ -1,5 +1,4 @@
-"""Everything that tunes the system. "Palm lengths" are multiples of the distance
-from the wrist to the middle finger knuckle, so they do not depend on image size."""
+"""Tuning values. "Palm lengths" are relative to the wrist - middle knuckle distance."""
 
 import numpy as np
 

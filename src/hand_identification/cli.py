@@ -157,7 +157,7 @@ def identification():
 
     headline = {
         "match": f"Najbliższa osoba: {scores[0][1]}\nDOPASOWANO",
-        "ambiguous": "NIEJEDNOZNACZNY WYNIK — ZESKANUJ PONOWNIE",
+        "ambiguous": "NIEJEDNOZNACZNY WYNIK\nZESKANUJ PONOWNIE",
         "no_match": "BRAK ZGODNOŚCI",
     }[status]
     ranking = "\n".join(f"{name}: {score:.2f}" for score, name in scores)

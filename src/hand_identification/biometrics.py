@@ -14,7 +14,7 @@ POSE_HINTS = {
 }
 
 def check_frame(geometry):
-    """Features of a well posed hand (or None) and hints for the user."""
+    """Returns (features, hints). Features are None if the frame can't be used."""
     if geometry is None:
         return None, ["Nie widać dłoni."]
     hints = [POSE_HINTS[problem] for problem in geometry.pose_problems()]
@@ -38,7 +38,7 @@ def match_score(samples, template):
     return float(np.sqrt(np.mean(difference**2)))
 
 def identify(samples, users):
-    """Scores of all current templates, best first, and match / ambiguous / no_match."""
+    """Returns (scores sorted best first, status)."""
     scores = sorted((match_score(samples, template), name) for name, template in users if is_current(template))
     if not scores or scores[0][0] >= config.THRESHOLD:
         return scores, "no_match"

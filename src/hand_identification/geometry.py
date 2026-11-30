@@ -1,5 +1,4 @@
-"""Hand geometry from two MediaPipe models: the hand landmarker finds the
-skeleton, the interactive segmenter cuts out the hand around the palm centre."""
+"""Skeleton and outline of a hand from two MediaPipe models."""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -166,7 +165,7 @@ def finger_side(points, shape):
     return (xs - cut[0]) * axis[0] + (ys - cut[1]) * axis[1] > 0
 
 def width_across(mask, point, direction, reach):
-    """Length of the run of mask pixels through `point`, perpendicular to `direction`."""
+    """Width of the mask at point, measured across direction."""
     h, w = mask.shape
     normal = np.array([-direction[1], direction[0]]) / np.linalg.norm(direction)
     reach = int(round(reach))

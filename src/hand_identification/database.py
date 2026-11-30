@@ -12,7 +12,6 @@ def connect():
     return db
 
 def add_user(name, samples):
-    """Store the mean and spread of the measurements; photos are never saved."""
     mean, std = samples.mean(axis=0), samples.std(axis=0)
     with connect() as db:
         db.execute("INSERT INTO users VALUES (?, ?, ?)", (name, json.dumps(mean.tolist()), json.dumps(std.tolist())))
