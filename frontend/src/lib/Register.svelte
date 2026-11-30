@@ -14,7 +14,7 @@
     const login = name.trim()
     if (!login) return showError('Login nie może być pusty.')
     try {
-      if ((await getUsers()).includes(login)) return showError('Taki login już istnieje w bazie.')
+      if ((await getUsers()).some((user) => user.name === login)) return showError('Taki login już istnieje w bazie.')
     } catch (error) {
       return showError(error.message)
     }

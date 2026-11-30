@@ -3,88 +3,94 @@ import sqlite3
 import time
 
 import cv2
-import mediapipe as mp
 import numpy as np
 
+from hand_identification.segmentation.geometry import SKELETON_FEATURES, GeometryAnalyzer, draw, palm_length
+
 DATABASE = "hands.db"
-THRESHOLD = 2.0
+# Typical spread of each feature (19 skeleton, 11 contour) between photos of the
+# same person with a good pose, measured on the 11k Hands dataset.
+FEATURE_SPREAD = np.array([
+    0.0109, 0.0152, 0.0213, 0.0279, 0.0063, 0.0145, 0.0209, 0.0267, 0.0132, 0.0200,
+    0.0258, 0.0044, 0.0133, 0.0197, 0.0250, 0.0091, 0.0164, 0.0207, 0.0243,
+    0.0282, 0.0129, 0.0076, 0.0125, 0.0081, 0.0159, 0.0124, 0.0111, 0.0096, 0.0574, 0.0128,
+])
+FEATURE_COUNT = len(FEATURE_SPREAD)
+THRESHOLD = 1.5        # equal false accept / false reject rate on 11k Hands, good pose, 3 photos (1.54)
+AMBIGUOUS_GAP = 0.15   # identification: two best scores closer than this = ambiguous
+REGISTRATION_SAMPLES = 30
+SCAN_SAMPLES = 5
+POSE_HINTS = {
+    "straight": "Wyprostuj palce.",
+    "spread": "Rozsuń palce.",
+    "tilt": "Ustaw dłoń płasko, przodem do kamery.",
+    "size": "Przybliż dłoń do kamery.",
+    "margin": "Cała dłoń musi być w kadrze.",
+}
 
-def hand_features(frame, detector):
-    """19 proporcji dłoni z punktów MediaPipe (niezależnych od rozmiaru zdjęcia)."""
-    rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-    result = detector.process(rgb)
+def check_frame(geometry):
+    """(30 proporcji dłoni albo None, wskazówki dla użytkownika).
+    Klatka jest używana tylko przy dobrze ułożonej dłoni."""
+    if geometry is None:
+        return None, ["Nie widać dłoni."]
+    hints = [POSE_HINTS[problem] for problem in geometry.pose_problems()]
+    features = geometry.features
+    measured = (palm_length(geometry.landmarks) >= 20 and np.isfinite(features).all()
+                and not np.any(features > 5) and not np.any(features[SKELETON_FEATURES:] == 0))
+    if not measured and not hints:
+        hints = ["Nie udało się zmierzyć dłoni. Popraw ułożenie."]
+    return (features if not hints else None), hints
 
-    if not result.multi_hand_landmarks:
-        return None
+def ascii_text(text):
+    """cv2.putText zna tylko ASCII."""
+    return text.translate(str.maketrans("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ", "acelnoszzACELNOSZZ"))
 
-    return landmarks_features(result.multi_hand_landmarks[0], frame.shape)
+def is_current(mean):
+    """Wzorce zapisane starszą wersją programu mają inną liczbę cech."""
+    return len(mean) == FEATURE_COUNT
 
-def landmarks_features(landmarks, frame_shape):
-    """Wylicz cechy i odrzuć niepoprawne lub skrajne punkty."""
-    height, width = frame_shape[:2]
-    points = np.array([
-        (point.x * width, point.y * height) for point in landmarks.landmark
-    ])
-    palm_size = np.linalg.norm(points[9] - points[0])
-    if not np.isfinite(points).all() or palm_size < 20:
-        return None
-    features = np.delete(
-        np.linalg.norm(points[1:] - points[0], axis=1) / palm_size, 8
-    )
-    if not np.isfinite(features).all() or np.any(features > 5):
-        return None
-    return features
-
-def capture(count, seconds):
-    """Zbierz pomiary z kamery, pokazując na żywo wykryty szkielet dłoni."""
+def capture(count):
+    """Zbierz pomiary z kamery. Pobieranie zaczyna się dopiero po naciśnięciu spacji."""
     camera = cv2.VideoCapture(0)
     if not camera.isOpened():
         raise RuntimeError("Nie można otworzyć kamery.")
 
+    analyzer = GeometryAnalyzer(rotations=False)
     measurements = []
+    started = False
+    print(" Ułóż dłoń tak, żeby była cała widoczna na podglądzie, i naciśnij SPACJĘ.")
+    print(" Q anuluje.")
     try:
-        with mp.solutions.hands.Hands(
-            static_image_mode=False,
-            max_num_hands=1,
-            model_complexity=0,
-        ) as detector:
-            captured = 0
-            print(" Podgląd kamery: naciśnij Q, aby anulować.")
-            while captured < count:
-                ok, frame = camera.read()
-                if not ok:
-                    raise RuntimeError("Nie udało się odczytać obrazu z kamery.")
+        while len(measurements) < count:
+            ok, frame = camera.read()
+            if not ok:
+                raise RuntimeError("Nie udało się odczytać obrazu z kamery.")
 
-                rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-                result = detector.process(rgb)
-                features = None
-                if result.multi_hand_landmarks:
-                    landmarks = result.multi_hand_landmarks[0]
-                    mp.solutions.drawing_utils.draw_landmarks(
-                        frame, landmarks, mp.solutions.hands.HAND_CONNECTIONS
-                    )
-                    features = landmarks_features(landmarks, frame.shape)
+            geometry = analyzer(frame)
+            features, hints = check_frame(geometry)
+            if geometry is not None:
+                frame = draw(frame, geometry)
 
-                cv2.putText(
-                    frame, f"Ujecia: {captured}/{count}", (10, 30),
-                    cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 255, 0), 2,
-                )
-                cv2.imshow("Biometria dloni - Q: anuluj", frame)
-                if cv2.waitKey(1) & 0xFF == ord("q"):
-                    raise RuntimeError("Skanowanie anulowane.")
+            label = f"Ujecia: {len(measurements)}/{count}" if started else "SPACJA: zacznij"
+            lines = [label, *(hints or ["Dlon ulozona dobrze."])]
+            for row, line in enumerate(lines):
+                color = (0, 255, 0) if row == 0 or not hints else (0, 165, 255)
+                cv2.putText(frame, ascii_text(line), (10, 30 + 30 * row), cv2.FONT_HERSHEY_SIMPLEX, 0.8, color, 2)
+            cv2.imshow("Biometria dloni - Q: anuluj", frame)
+            key = cv2.waitKey(1) & 0xFF
+            if key == ord("q"):
+                raise RuntimeError("Skanowanie anulowane.")
+            if key == ord(" "):
+                started = True
 
-                if features is not None:
-                    measurements.append(features)
-                    captured += 1
-                    print(f" {captured}/{count}: OK")
-                    if captured < count:
-                        time.sleep(0.5)
+            if started and features is not None:
+                measurements.append(features)
+                print(f" {len(measurements)}/{count}: OK")
+                if len(measurements) < count:
+                    time.sleep(0.5)
     finally:
         camera.release()
         cv2.destroyAllWindows()
-
-    if len(measurements) < count * 0.75:
-        raise RuntimeError("Za mało poprawnych pomiarów. Spróbuj ponownie.")
     return np.array(measurements)
 
 def create_table(db):
@@ -132,8 +138,9 @@ def manage_database():
         if not users:
             print(" Baza jest pusta.")
         else:
-            for index, (name, _, _) in enumerate(users, start=1):
-                print(f" {index}. {name}")
+            for index, (name, mean, _) in enumerate(users, start=1):
+                outdated = "" if is_current(mean) else " (stary wzorzec, zarejestruj ponownie)"
+                print(f" {index}. {name}{outdated}")
         print(" \nU. Usuń osobę")
         print(" 3. Wstecz")
         choice = menu_choice({"u", "U", "3"})
@@ -152,12 +159,20 @@ def manage_database():
         else:
             show_result("Anulowano usuwanie.")
 
-def match_score(samples, mean, std):
-    """Porównaj medianę cech, ograniczając wpływ pojedynczych skrajnych pomiarów."""
-    sample_median = np.median(samples, axis=0)
-    scale = np.maximum(std, 0.05)
-    z_scores = np.abs((sample_median - mean) / scale)
-    return float(np.median(np.minimum(z_scores, 10)))
+def match_score(samples, mean):
+    """Odległość mediany próbek od wzorca: średnia kwadratowa różnic w jednostkach
+    typowego rozrzutu cech jednej osoby (pojedyncze skrajne różnice są ograniczone)."""
+    difference = (np.median(samples, axis=0) - mean) / FEATURE_SPREAD
+    return float(np.sqrt(np.mean(np.minimum(difference**2, 100))))
+
+def identify(samples, users):
+    """Ranking [(wynik, nazwa)] od najlepszego i status: match, ambiguous albo no_match."""
+    scores = sorted((match_score(samples, mean), name) for name, mean, _ in users if is_current(mean))
+    if not scores or scores[0][0] >= THRESHOLD:
+        return scores, "no_match"
+    if len(scores) > 1 and scores[1][0] - scores[0][0] < AMBIGUOUS_GAP:
+        return scores, "ambiguous"
+    return scores, "match"
 
 def clear_screen():
     """Wyczyść konsolę (terminal ANSI)."""
@@ -183,7 +198,7 @@ def registration():
         print(" === REJESTRACJA ===")
         print(" - Pokaż całą dłoń od strony wewnętrznej.")
         print(" - Rozsuń lekko palce i utrzymuj podobną pozycję.")
-        print(" - Kamera pobierze 30 ujęć w 10 sekund.")
+        print(" - Po naciśnięciu spacji kamera pobierze 30 ujęć.")
         print(" \n1. Rozpocznij rejestrację")
         print(" 3. Wstecz")
 
@@ -205,7 +220,7 @@ def registration():
 
         clear_screen()
         try:
-            samples = capture(30, 10)
+            samples = capture(REGISTRATION_SAMPLES)
             mean = samples.mean(axis=0)
             std = np.maximum(samples.std(axis=0), 0.05)
             save_template(name, mean, std)
@@ -236,13 +251,16 @@ def verification():
     if choice == "3":
         return
 
-    name, mean, std = choices[choice]
+    name, mean, _ = choices[choice]
+    if not is_current(mean):
+        show_result(f"Wzorzec {name} jest ze starszej wersji programu. Zarejestruj tę osobę ponownie.")
+        return
     clear_screen()
     try:
-        samples = capture(3, 1.5)
-        score = match_score(samples, mean, std)
+        samples = capture(SCAN_SAMPLES)
+        score = match_score(samples, mean)
         status = "DOPASOWANO" if score < THRESHOLD else "BRAK ZGODNOŚCI"
-        show_result(f"Weryfikacja: {name}\nZ-score: {score:.2f}\n{status}")
+        show_result(f"Weryfikacja: {name}\nWynik: {score:.2f} (próg {THRESHOLD})\n{status}")
     except RuntimeError as error:
         show_result(f"Błąd weryfikacji: {error}")
 
@@ -262,20 +280,18 @@ def identification():
 
     clear_screen()
     try:
-        samples = capture(3, 1.5)
-        scores = sorted(
-            (match_score(samples, mean, std), name)
-            for name, mean, std in users
-        )
-        score, name = scores[0]
+        samples = capture(SCAN_SAMPLES)
+        scores, status = identify(samples, users)
+        if not scores:
+            show_result("Wszystkie wzorce są ze starszej wersji programu. Zarejestruj osoby ponownie.")
+            return
         ranking = "\n".join(f"{candidate}: {candidate_score:.2f}" for candidate_score, candidate in scores)
-        ambiguous = len(scores) > 1 and scores[1][0] - score < 0.15
-        if score >= THRESHOLD:
+        if status == "no_match":
             result = "BRAK ZGODNOŚCI"
-        elif ambiguous:
+        elif status == "ambiguous":
             result = "NIEJEDNOZNACZNY WYNIK — ZESKANUJ PONOWNIE"
         else:
-            result = f"Najbliższa osoba: {name}\nDOPASOWANO"
+            result = f"Najbliższa osoba: {scores[0][1]}\nDOPASOWANO"
         show_result(f"{result}\nWyniki:\n{ranking}")
     except RuntimeError as error:
         show_result(f"Błąd identyfikacji: {error}")

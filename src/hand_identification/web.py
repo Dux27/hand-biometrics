@@ -3,29 +3,24 @@ import threading
 from pathlib import Path
 
 import cv2
-import mediapipe as mp
 import numpy as np
 from flask import Flask, jsonify, request
 
 from hand_identification import cli
+from hand_identification.segmentation.geometry import GeometryAnalyzer
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 FRONTEND_DIST = PROJECT_ROOT / "frontend" / "dist"
 
 cli.DATABASE = str(PROJECT_ROOT / "hands.db")
 
-REGISTRATION_SAMPLES = 30
-SCAN_SAMPLES = 3
-AMBIGUOUS_GAP = 0.15
-FEATURE_COUNT = 19
+CONTOUR_POINTS = 200  # contour sent to the browser for drawing
 
 app = Flask(__name__, static_folder=FRONTEND_DIST, static_url_path="")
 
 # MediaPipe is not thread-safe.
-detector = mp.solutions.hands.Hands(
-    static_image_mode=False, max_num_hands=1, model_complexity=0
-)
-detector_lock = threading.Lock()
+analyzer = GeometryAnalyzer(rotations=False)
+analyzer_lock = threading.Lock()
 
 
 def error(message, status=400):
@@ -41,7 +36,7 @@ def read_samples(expected):
         samples = np.array(request.json["samples"], dtype=float)
     except (KeyError, TypeError, ValueError):
         return None
-    if samples.shape != (expected, FEATURE_COUNT) or not np.isfinite(samples).all():
+    if samples.shape != (expected, cli.FEATURE_COUNT) or not np.isfinite(samples).all():
         return None
     return samples
 
@@ -62,23 +57,28 @@ def analyze():
     if frame is None:
         return error("Nieprawidłowy obraz.")
 
-    with detector_lock:
-        result = detector.process(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
+    with analyzer_lock:
+        geometry = analyzer(frame)
+    features, hints = cli.check_frame(geometry)
+    if geometry is None:
+        return jsonify(landmarks=None, contour=None, palm=None, features=None, hints=hints)
 
-    if not result.multi_hand_landmarks:
-        return jsonify(landmarks=None, features=None)
-
-    hand = result.multi_hand_landmarks[0]
-    features = cli.landmarks_features(hand, frame.shape)
+    h, w = frame.shape[:2]
+    size = np.array([w, h])
+    step = max(1, len(geometry.contour) // CONTOUR_POINTS)
+    x, y = geometry.palm_center
     return jsonify(
-        landmarks=[[point.x, point.y] for point in hand.landmark],
+        landmarks=(geometry.landmarks / size).tolist(),
+        contour=(geometry.contour[::step] / size).tolist(),
+        palm={"x": x / w, "y": y / h, "r": geometry.palm_radius / w},
         features=None if features is None else features.tolist(),
+        hints=hints,
     )
 
 
 @app.get("/api/users")
 def users():
-    return jsonify([name for name, _, _ in cli.list_users()])
+    return jsonify([{"name": name, "current": cli.is_current(mean)} for name, mean, _ in cli.list_users()])
 
 
 @app.delete("/api/users/<path:name>")
@@ -91,7 +91,7 @@ def delete(name):
 @app.post("/api/register")
 def register():
     name = str(request.json.get("name", "")).strip()
-    samples = read_samples(REGISTRATION_SAMPLES)
+    samples = read_samples(cli.REGISTRATION_SAMPLES)
     if not name:
         return error("Login nie może być pusty.")
     if find_user(name):
@@ -111,39 +111,34 @@ def register():
 @app.post("/api/verify")
 def verify():
     user = find_user(request.json.get("name"))
-    samples = read_samples(SCAN_SAMPLES)
+    samples = read_samples(cli.SCAN_SAMPLES)
     if user is None:
         return error("Nie ma takiego użytkownika.", 404)
     if samples is None:
         return error("Nieprawidłowe pomiary.")
 
-    name, mean, std = user
-    score = cli.match_score(samples, mean, std)
-    return jsonify(name=name, score=score, matched=score < cli.THRESHOLD)
+    name, mean, _ = user
+    if not cli.is_current(mean):
+        return error(f"Wzorzec {name} jest ze starszej wersji programu. Zarejestruj tę osobę ponownie.", 409)
+    score = cli.match_score(samples, mean)
+    return jsonify(name=name, score=score, threshold=cli.THRESHOLD, matched=score < cli.THRESHOLD)
 
 
 @app.post("/api/identify")
 def identify():
     users = cli.list_users()
-    samples = read_samples(SCAN_SAMPLES)
+    samples = read_samples(cli.SCAN_SAMPLES)
     if not users:
         return error("Brak użytkowników. Najpierw wykonaj rejestrację.")
     if samples is None:
         return error("Nieprawidłowe pomiary.")
 
-    scores = sorted(
-        (cli.match_score(samples, mean, std), name) for name, mean, std in users
-    )
-    best_score, best_name = scores[0]
-    if best_score >= cli.THRESHOLD:
-        status = "no_match"
-    elif len(scores) > 1 and scores[1][0] - best_score < AMBIGUOUS_GAP:
-        status = "ambiguous"
-    else:
-        status = "match"
+    scores, status = cli.identify(samples, users)
+    if not scores:
+        return error("Wszystkie wzorce są ze starszej wersji programu. Zarejestruj osoby ponownie.", 409)
     return jsonify(
         status=status,
-        name=best_name,
+        name=scores[0][1],
         ranking=[{"name": name, "score": score} for score, name in scores],
     )
 

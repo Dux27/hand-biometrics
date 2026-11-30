@@ -20,7 +20,7 @@
   getUsers()
     .then((list) => {
       users = list
-      name = list[0] ?? ''
+      name = list[0]?.name ?? ''
     })
     .catch((error) => showError(error.message))
 
@@ -33,11 +33,11 @@
     }
   }
 
-  function verifyResult({ name, score, matched }) {
+  function verifyResult({ name, score, threshold, matched }) {
     return {
       tone: matched ? 'success' : 'error',
       title: matched ? 'DOPASOWANO' : 'BRAK ZGODNOŚCI',
-      details: `Weryfikacja: ${name}\nZ-score: ${score.toFixed(2)}`,
+      details: `Weryfikacja: ${name}\nWynik: ${score.toFixed(2)} (próg ${threshold})`,
     }
   }
 
@@ -78,7 +78,7 @@
           <label for="user">Użytkownik</label>
           <select id="user" bind:value={name} disabled={phase === 'scanning'}>
             {#each users as user}
-              <option>{user}</option>
+              <option value={user.name}>{user.name}{user.current ? '' : ' (stary wzorzec)'}</option>
             {/each}
           </select>
         {/if}

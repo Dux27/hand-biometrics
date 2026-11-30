@@ -1,5 +1,5 @@
 export const REGISTRATION_SAMPLES = 30
-export const SCAN_SAMPLES = 3
+export const SCAN_SAMPLES = 5
 
 async function request(method, url, body) {
   const options = { method }

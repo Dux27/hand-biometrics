@@ -46,9 +46,12 @@
       <Placeholder text="Baza jest pusta." />
     {:else}
       <ul class="users">
-        {#each users as name}
+        {#each users as { name, current }}
           <li>
-            <span>{name}</span>
+            <span>
+              {name}
+              {#if !current}<small>stary wzorzec, zarejestruj ponownie</small>{/if}
+            </span>
             <button onclick={() => remove(name)}>Usuń</button>
           </li>
         {/each}
@@ -71,8 +74,13 @@
     padding: 0.6rem 0.6rem 0.6rem 1rem;
     margin-bottom: 0.5rem;
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: 8px;
     background: var(--surface);
+  }
+
+  small {
+    margin-left: 0.5rem;
+    color: var(--muted);
   }
 
   .users button:hover {

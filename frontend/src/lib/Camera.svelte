@@ -22,6 +22,8 @@
   let video
   let overlay
   let captured = $state(0)
+  let started = $state(false)
+  let hints = $state(['Nie widać dłoni.'])
   let running = true
 
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -68,11 +70,13 @@
   async function collect() {
     const samples = []
     while (samples.length < count) {
-      const { landmarks, features } = await analyzeFrame(await snapshot())
+      const frame = await analyzeFrame(await snapshot())
+      const { landmarks, contour, palm, features } = frame
       if (!running) throw new Error('Skanowanie anulowane.')
-      draw(landmarks)
+      draw(landmarks, contour, palm)
+      hints = frame.hints
 
-      if (features) {
+      if (started && features) {
         samples.push(features)
         captured = samples.length
         if (captured < count) await sleep(PAUSE_MS)
@@ -89,14 +93,30 @@
     return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9))
   }
 
-  function draw(landmarks) {
+  function draw(landmarks, contour, palm) {
     overlay.width = video.videoWidth
     overlay.height = video.videoHeight
     const context = overlay.getContext('2d')
     context.clearRect(0, 0, overlay.width, overlay.height)
     if (!landmarks) return
+    const toPixels = ([x, y]) => [x * overlay.width, y * overlay.height]
 
-    const points = landmarks.map(([x, y]) => [x * overlay.width, y * overlay.height])
+    if (contour) {
+      context.strokeStyle = '#4ea7c9'
+      context.lineWidth = 2
+      context.beginPath()
+      contour.map(toPixels).forEach(([x, y], index) => (index ? context.lineTo(x, y) : context.moveTo(x, y)))
+      context.closePath()
+      context.stroke()
+    }
+    if (palm) {
+      context.strokeStyle = '#3cc8e6'
+      context.beginPath()
+      context.arc(palm.x * overlay.width, palm.y * overlay.height, palm.r * overlay.width, 0, 2 * Math.PI)
+      context.stroke()
+    }
+
+    const points = landmarks.map(toPixels)
     context.strokeStyle = '#c9a74e'
     context.lineWidth = 3
     for (const [a, b] of CONNECTIONS) {
@@ -121,12 +141,25 @@
     <canvas bind:this={overlay}></canvas>
   </div>
   {#if !preview}
-    <p>Podgląd wyłączony. Skanowanie trwa.</p>
+    <p>Podgląd wyłączony.</p>
   {/if}
-  <div class="progress">
-    <div class="bar" style:width="{(captured / count) * 100}%"></div>
-  </div>
-  <p>Ujęcia: {captured}/{count}</p>
+
+  {#if started}
+    <div class="progress">
+      <div class="bar" style:width="{(captured / count) * 100}%"></div>
+    </div>
+    <p>Ujęcia: {captured}/{count}</p>
+    {#if hints.length}
+      <p class="hint"><span>{hints.join(' ')}</span></p>
+    {/if}
+  {:else}
+    <p class="hint">
+      Ułóż dłoń tak, żeby była cała widoczna na podglądzie, i kliknij „Zacznij”.
+      <br />
+      <span class:found={!hints.length}>{hints.length ? hints.join(' ') : 'Dłoń ułożona dobrze.'}</span>
+    </p>
+    <button class="primary" onclick={() => (started = true)}>Zacznij</button>
+  {/if}
 </div>
 
 <style>
@@ -156,7 +189,7 @@
     width: 100%;
     max-height: calc(100vh - 220px);
     object-fit: contain;
-    border-radius: 10px;
+    border-radius: 8px;
   }
 
   canvas {
@@ -181,5 +214,17 @@
 
   p {
     color: var(--muted);
+  }
+
+  .hint {
+    color: var(--text);
+  }
+
+  .hint span {
+    color: var(--accent);
+  }
+
+  .hint span.found {
+    color: var(--success);
   }
 </style>
