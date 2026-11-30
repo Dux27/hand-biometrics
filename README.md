@@ -1,4 +1,4 @@
-# hand-identification
+# Biometric Hand Recognition
 
 Identifies people by the shape of their hand. MediaPipe finds 21 points on the
 hand and the program compares finger and palm proportions against saved
