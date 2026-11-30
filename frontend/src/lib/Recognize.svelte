@@ -4,6 +4,7 @@
   import Result from './Result.svelte'
   import Workspace from './Workspace.svelte'
   import { getUsers, identify, verify, SCAN_SAMPLES } from './api.js'
+  import { settings } from './settings.svelte.js'
 
   const MODES = {
     verify: { label: 'Weryfikacja', hint: 'Wybierz osobę, za którą się podajesz.' },
@@ -82,6 +83,8 @@
           </select>
         {/if}
 
+        <label class="checkbox"><input type="checkbox" bind:checked={settings.preview} /> Pokaż podgląd kamery</label>
+
         {#if phase === 'scanning'}
           <button onclick={() => (phase = 'form')}>Anuluj</button>
         {:else}
@@ -93,7 +96,7 @@
 
   {#snippet stage()}
     {#if phase === 'scanning'}
-      <Camera count={SCAN_SAMPLES} ondone={scanned} onerror={showError} />
+      <Camera count={SCAN_SAMPLES} ondone={scanned} onerror={showError} preview={settings.preview} />
     {:else if phase === 'done'}
       <Result {...result} />
     {:else}

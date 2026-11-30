@@ -2,7 +2,7 @@
   import { onMount } from 'svelte'
   import { analyzeFrame } from './api.js'
 
-  let { count, ondone, onerror } = $props()
+  let { count, ondone, onerror, preview = true } = $props()
 
   const CONNECTIONS = [
     [0, 1], [1, 2], [2, 3], [3, 4],
@@ -115,11 +115,14 @@
 </script>
 
 <div class="wrapper">
-  <div class="camera">
+  <div class="camera" class:hidden={!preview}>
     <!-- svelte-ignore a11y_media_has_caption -->
     <video bind:this={video} muted playsinline></video>
     <canvas bind:this={overlay}></canvas>
   </div>
+  {#if !preview}
+    <p>Podgląd wyłączony. Skanowanie trwa.</p>
+  {/if}
   <div class="progress">
     <div class="bar" style:width="{(captured / count) * 100}%"></div>
   </div>
@@ -136,6 +139,15 @@
   .camera {
     position: relative;
     transform: scaleX(-1);
+  }
+
+  /* Not display: none, so the video keeps delivering frames. */
+  .hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    overflow: hidden;
   }
 
   video,

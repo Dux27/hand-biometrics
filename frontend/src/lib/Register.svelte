@@ -4,6 +4,7 @@
   import Result from './Result.svelte'
   import Workspace from './Workspace.svelte'
   import { getUsers, register, REGISTRATION_SAMPLES } from './api.js'
+  import { settings } from './settings.svelte.js'
 
   let name = $state('')
   let phase = $state('form')
@@ -47,6 +48,7 @@
     <div class="stack">
       <label for="login">Login / ID</label>
       <input id="login" bind:value={name} disabled={phase === 'scanning'} />
+      <label class="checkbox"><input type="checkbox" bind:checked={settings.preview} /> Pokaż podgląd kamery</label>
       {#if phase === 'scanning'}
         <button onclick={() => (phase = 'form')}>Anuluj</button>
       {:else}
@@ -57,7 +59,7 @@
 
   {#snippet stage()}
     {#if phase === 'scanning'}
-      <Camera count={REGISTRATION_SAMPLES} ondone={scanned} onerror={showError} />
+      <Camera count={REGISTRATION_SAMPLES} ondone={scanned} onerror={showError} preview={settings.preview} />
     {:else if phase === 'done'}
       <Result {...result} />
     {:else}
