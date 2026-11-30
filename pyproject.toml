@@ -1,14 +1,13 @@
 [project]
 name = "hand-identification"
 version = "0.1.0"
-description = "Web server using a machine learning model to identify a person based on their hand biometric features."
+description = "Hand geometry biometrics: enrolment, verification and identification from a webcam."
 authors = [
     { name = "Dux27", email = "filip.jaworski279@gmail.com" }
 ]
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "flask>=3.1.3",
-    "matplotlib>=3.11.2",
     "mediapipe==0.10.21",
     "numpy>=1.26,<2",
 ]
@@ -16,7 +15,7 @@ dependencies = [
 [project.scripts]
 hand_biometric = "hand_identification.cli:main"
 hand_web = "hand_identification.web:main"
-geometry_preview = "hand_identification.segmentation.preview:main"
+geometry_preview = "hand_identification.preview:main"
 
 [build-system]
 requires = ["uv_build>=0.13.0,<0.14.0"]
