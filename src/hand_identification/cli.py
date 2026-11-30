@@ -49,7 +49,7 @@ def capture(count, seconds):
             model_complexity=0,
         ) as detector:
             captured = 0
-            print("Podgląd kamery: naciśnij Q, aby anulować.")
+            print(" Podgląd kamery: naciśnij Q, aby anulować.")
             while captured < count:
                 ok, frame = camera.read()
                 if not ok:
@@ -76,7 +76,7 @@ def capture(count, seconds):
                 if features is not None:
                     measurements.append(features)
                     captured += 1
-                    print(f"{captured}/{count}: OK")
+                    print(f" {captured}/{count}: OK")
                     if captured < count:
                         time.sleep(0.5)
     finally:
@@ -128,14 +128,14 @@ def manage_database():
     while True:
         users = list_users()
         clear_screen()
-        print("=== BAZA DANYCH ===")
+        print(" === BAZA DANYCH ===")
         if not users:
-            print("Baza jest pusta.")
+            print(" Baza jest pusta.")
         else:
             for index, (name, _, _) in enumerate(users, start=1):
-                print(f"{index}. {name}")
-        print("\nU. Usuń osobę")
-        print("3. Wstecz")
+                print(f" {index}. {name}")
+        print(" \nU. Usuń osobę")
+        print(" 3. Wstecz")
         choice = menu_choice({"u", "U", "3"})
         if choice == "3":
             return
@@ -145,7 +145,7 @@ def manage_database():
 
         number = menu_choice({str(i) for i in range(1, len(users) + 1)})
         name = users[int(number) - 1][0]
-        confirm = input(f"Usunąć użytkownika {name}? (t/n): ").strip().lower()
+        confirm = input(f" Usunąć użytkownika {name}? (t/n): ").strip().lower()
         if confirm == "t":
             delete_user(name)
             show_result(f"Usunięto użytkownika: {name}")
@@ -165,34 +165,35 @@ def clear_screen():
 
 def menu_choice(allowed):
     while True:
-        choice = input("Wybór: ").strip()
+        choice = input(" Wybór: ").strip()
         if choice in allowed:
             return choice
-        print("Nieprawidłowy wybór.")
+        print(" Nieprawidłowy wybór.")
 
 def show_result(message):
     clear_screen()
-    print(message)
-    print("\n3. Wstecz")
+    for line in message.splitlines():
+        print(f" {line}")
+    print(" \n3. Wstecz")
     menu_choice({"3"})
 
 def registration():
     while True:
         clear_screen()
-        print("=== REJESTRACJA ===")
-        print("- Pokaż całą dłoń od strony wewnętrznej.")
-        print("- Rozsuń lekko palce i utrzymuj podobną pozycję.")
-        print("- Kamera pobierze 30 ujęć w 10 sekund.")
-        print("\n1. Rozpocznij rejestrację")
-        print("3. Wstecz")
+        print(" === REJESTRACJA ===")
+        print(" - Pokaż całą dłoń od strony wewnętrznej.")
+        print(" - Rozsuń lekko palce i utrzymuj podobną pozycję.")
+        print(" - Kamera pobierze 30 ujęć w 10 sekund.")
+        print(" \n1. Rozpocznij rejestrację")
+        print(" 3. Wstecz")
 
         if menu_choice({"1", "3"}) == "3":
             return
 
         clear_screen()
-        print("=== NAZWA UŻYTKOWNIKA ===")
-        print("3. Wstecz")
-        name = input("Login / ID: ").strip()
+        print(" === NAZWA UŻYTKOWNIKA ===")
+        print(" 3. Wstecz")
+        name = input(" Login / ID: ").strip()
         if name == "3":
             continue
         if not name:
@@ -220,16 +221,16 @@ def verification():
         show_result("Brak użytkowników. Najpierw wykonaj rejestrację.")
         return
 
-    print("=== WERYFIKACJA ===")
-    print("Wybierz osobę, za którą się podajesz:")
+    print(" === WERYFIKACJA ===")
+    print(" Wybierz osobę, za którą się podajesz:")
     # Pomijamy numer 3, ponieważ oznacza on zawsze powrót.
     choices = {
         str(i if i < 3 else i + 1): user
         for i, user in enumerate(users, start=1)
     }
     for number, (name, _, _) in choices.items():
-        print(f"{number}. {name}")
-    print("3. Wstecz")
+        print(f" {number}. {name}")
+    print(" 3. Wstecz")
 
     choice = menu_choice(set(choices) | {"3"})
     if choice == "3":
@@ -252,10 +253,10 @@ def identification():
         show_result("Brak użytkowników. Najpierw wykonaj rejestrację.")
         return
 
-    print("=== IDENTYFIKACJA ===")
-    print("Program porówna Twoją dłoń ze wszystkimi zapisanymi osobami.")
-    print("\n1. Rozpocznij skanowanie")
-    print("3. Wstecz")
+    print(" === IDENTYFIKACJA ===")
+    print(" Program porówna Twoją dłoń ze wszystkimi zapisanymi osobami.")
+    print(" \n1. Rozpocznij skanowanie")
+    print(" 3. Wstecz")
     if menu_choice({"1", "3"}) == "3":
         return
 
@@ -282,10 +283,10 @@ def identification():
 def recognition():
     while True:
         clear_screen()
-        print("=== ROZPOZNAWANIE ===")
-        print("1. Weryfikacja (wskazujesz użytkownika)")
-        print("2. Identyfikacja (najbliższy użytkownik)")
-        print("3. Wstecz")
+        print(" === ROZPOZNAWANIE ===")
+        print(" 1. Weryfikacja (wskazujesz użytkownika)")
+        print(" 2. Identyfikacja (najbliższy użytkownik)")
+        print(" 3. Wstecz")
 
         match menu_choice({"1", "2", "3"}):
             case "1":
@@ -298,11 +299,11 @@ def recognition():
 def main():
     while True:
         clear_screen()
-        print("=== BIOMETRIA DŁONI ===")
-        print("1. Rejestracja")
-        print("2. Rozpoznawanie")
-        print("3. Baza danych")
-        print("4. Wyjście")
+        print(" === BIOMETRIA DŁONI ===")
+        print(" 1. Rejestracja")
+        print(" 2. Rozpoznawanie")
+        print(" 3. Baza danych")
+        print(" 4. Wyjście")
 
         match menu_choice({"1", "2", "3", "4"}):
             case "1":
@@ -319,4 +320,4 @@ if __name__ == "__main__":
     try:
         main()
     except (KeyboardInterrupt, EOFError):
-        print("\nWyjście.")
+        print(" \nWyjście.")
