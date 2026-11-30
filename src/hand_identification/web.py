@@ -6,11 +6,10 @@ import cv2
 import numpy as np
 from flask import Flask, jsonify, request
 
-from hand_identification import biometrics, database
+from hand_identification import biometrics, config, database
 from hand_identification.geometry import GeometryAnalyzer
 
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend" / "dist"
-CONTOUR_POINTS = 200
 
 app = Flask(__name__, static_folder=FRONTEND, static_url_path="")
 analyzer = GeometryAnalyzer()
@@ -38,6 +37,16 @@ def index():
     return app.send_static_file("index.html")
 
 
+@app.get("/api/config")
+def settings():
+    return jsonify(
+        registrationSamples=config.REGISTRATION_SAMPLES,
+        scanSamples=config.SCAN_SAMPLES,
+        pauseMs=round(config.CAPTURE_PAUSE * 1000),
+        jpegQuality=config.JPEG_QUALITY,
+    )
+
+
 @app.post("/api/analyze")
 def analyze():
     file = request.files.get("frame")
@@ -54,7 +63,7 @@ def analyze():
         return jsonify(landmarks=None, contour=None, palm=None, features=None, hints=hints)
 
     h, w = frame.shape[:2]
-    step = max(1, len(geometry.contour) // CONTOUR_POINTS)
+    step = max(1, len(geometry.contour) // config.CONTOUR_POINTS)
     x, y = geometry.palm_center
     return jsonify(
         landmarks=(geometry.landmarks / (w, h)).tolist(),
@@ -81,7 +90,7 @@ def delete(name):
 @app.post("/api/register")
 def register():
     name = str(request.json.get("name", "")).strip()
-    samples = read_samples(biometrics.REGISTRATION_SAMPLES)
+    samples = read_samples(config.REGISTRATION_SAMPLES)
     if not name:
         return error("Login nie może być pusty.")
     if samples is None:
@@ -96,7 +105,7 @@ def register():
 @app.post("/api/verify")
 def verify():
     user = database.find_user(request.json.get("name"))
-    samples = read_samples(biometrics.SCAN_SAMPLES)
+    samples = read_samples(config.SCAN_SAMPLES)
     if user is None:
         return error("Nie ma takiego użytkownika.", 404)
     if samples is None:
@@ -106,13 +115,13 @@ def verify():
     if not biometrics.is_current(template):
         return error(f"Wzorzec {name} jest ze starszej wersji programu. Zarejestruj tę osobę ponownie.", 409)
     score = biometrics.match_score(samples, template)
-    return jsonify(name=name, score=score, threshold=biometrics.THRESHOLD, matched=score < biometrics.THRESHOLD)
+    return jsonify(name=name, score=score, threshold=config.THRESHOLD, matched=score < config.THRESHOLD)
 
 
 @app.post("/api/identify")
 def identify():
     users = database.list_users()
-    samples = read_samples(biometrics.SCAN_SAMPLES)
+    samples = read_samples(config.SCAN_SAMPLES)
     if not users:
         return error("Brak użytkowników. Najpierw wykonaj rejestrację.")
     if samples is None:
@@ -129,7 +138,7 @@ def identify():
 
 
 def main():
-    app.run(host="127.0.0.1", port=5000)
+    app.run(host=config.HOST, port=config.PORT)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,4 @@
-export const REGISTRATION_SAMPLES = 30
-export const SCAN_SAMPLES = 5
+export const config = {}
 
 async function request(method, url, body) {
   const options = { method }
@@ -20,6 +19,10 @@ export function analyzeFrame(image) {
   const form = new FormData()
   form.append('frame', image)
   return request('POST', '/api/analyze', form)
+}
+
+export async function loadConfig() {
+  Object.assign(config, await request('GET', '/api/config'))
 }
 
 export const getUsers = () => request('GET', '/api/users')

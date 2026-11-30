@@ -3,7 +3,7 @@
   import Placeholder from './Placeholder.svelte'
   import Result from './Result.svelte'
   import Workspace from './Workspace.svelte'
-  import { getUsers, register, REGISTRATION_SAMPLES } from './api.js'
+  import { config, getUsers, register } from './api.js'
   import { settings } from './settings.svelte.js'
 
   let name = $state('')
@@ -43,7 +43,7 @@
     <ul class="muted">
       <li>Pokaż całą dłoń od strony wewnętrznej.</li>
       <li>Rozsuń lekko palce i utrzymuj podobną pozycję.</li>
-      <li>Kamera pobierze {REGISTRATION_SAMPLES} ujęć.</li>
+      <li>Kamera pobierze {config.registrationSamples} ujęć.</li>
     </ul>
     <div class="stack">
       <label for="login">Login / ID</label>
@@ -59,7 +59,7 @@
 
   {#snippet stage()}
     {#if phase === 'scanning'}
-      <Camera count={REGISTRATION_SAMPLES} ondone={scanned} onerror={showError} preview={settings.preview} />
+      <Camera count={config.registrationSamples} ondone={scanned} onerror={showError} preview={settings.preview} />
     {:else if phase === 'done'}
       <Result {...result} />
     {:else}

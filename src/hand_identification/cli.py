@@ -4,7 +4,7 @@ import time
 import cv2
 import numpy as np
 
-from hand_identification import biometrics, database
+from hand_identification import biometrics, config, database
 from hand_identification.geometry import GeometryAnalyzer, draw
 
 ASCII = str.maketrans("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ", "acelnoszzACELNOSZZ")  # cv2.putText has no Polish letters
@@ -72,7 +72,7 @@ def capture(count):
                 samples.append(features)
                 say(f"{len(samples)}/{count}: OK")
                 if len(samples) < count:
-                    time.sleep(0.5)
+                    time.sleep(config.CAPTURE_PAUSE)
     finally:
         camera.release()
         cv2.destroyAllWindows()
@@ -85,7 +85,7 @@ def registration():
         say("=== REJESTRACJA ===",
             "- Pokaż całą dłoń od strony wewnętrznej.",
             "- Rozsuń lekko palce i utrzymuj podobną pozycję.",
-            f"- Po naciśnięciu spacji kamera pobierze {biometrics.REGISTRATION_SAMPLES} ujęć.",
+            f"- Po naciśnięciu spacji kamera pobierze {config.REGISTRATION_SAMPLES} ujęć.",
             "", "1. Rozpocznij rejestrację", "3. Wstecz")
         if menu_choice({"1", "3"}) == "3":
             return
@@ -104,7 +104,7 @@ def registration():
 
         clear_screen()
         try:
-            database.add_user(name, capture(biometrics.REGISTRATION_SAMPLES))
+            database.add_user(name, capture(config.REGISTRATION_SAMPLES))
             show_result(f"Zarejestrowano użytkownika: {name}")
         except (RuntimeError, sqlite3.IntegrityError) as error:
             show_result(f"Błąd rejestracji: {error}")
@@ -134,9 +134,9 @@ def verification():
         return
     clear_screen()
     try:
-        score = biometrics.match_score(capture(biometrics.SCAN_SAMPLES), template)
-        status = "DOPASOWANO" if score < biometrics.THRESHOLD else "BRAK ZGODNOŚCI"
-        show_result(f"Weryfikacja: {name}\nWynik: {score:.2f} (próg {biometrics.THRESHOLD})\n{status}")
+        score = biometrics.match_score(capture(config.SCAN_SAMPLES), template)
+        status = "DOPASOWANO" if score < config.THRESHOLD else "BRAK ZGODNOŚCI"
+        show_result(f"Weryfikacja: {name}\nWynik: {score:.2f} (próg {config.THRESHOLD})\n{status}")
     except RuntimeError as error:
         show_result(f"Błąd weryfikacji: {error}")
 
@@ -155,7 +155,7 @@ def identification():
 
     clear_screen()
     try:
-        scores, status = biometrics.identify(capture(biometrics.SCAN_SAMPLES), users)
+        scores, status = biometrics.identify(capture(config.SCAN_SAMPLES), users)
     except RuntimeError as error:
         show_result(f"Błąd identyfikacji: {error}")
         return

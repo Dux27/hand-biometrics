@@ -8,9 +8,9 @@ import cv2
 import mediapipe as mp
 import numpy as np
 
-MODELS = Path(__file__).resolve().parents[2] / "models"
-MAX_SIDE = 1024
+from hand_identification import config
 
+MODELS = Path(__file__).resolve().parents[2] / "models"
 PALM = [0, 1, 5, 9, 13, 17]
 FINGERS = [(5, 6, 7, 8), (9, 10, 11, 12), (13, 14, 15, 16), (17, 18, 19, 20)]
 CONNECTIONS = [
@@ -23,15 +23,13 @@ WIDTH_BONES = [(2, 3), (5, 6), (6, 7), (9, 10), (10, 11), (13, 14), (14, 15), (1
 BONE_FINGER = np.array([0, 1, 1, 2, 2, 3, 3, 4, 4])
 SKELETON_FEATURES = 19
 
-# Distances below are in palm lengths (wrist to middle finger knuckle).
-WRIST_CUT = 0.15
-CROP_MARGIN = 1.0
-SKELETON_REACH = 0.2
-FINGER_REACH = 0.25
-PALM_REACH = 0.8
-
-POSE_MIN = {"straight": 0.90, "spread": 15.0, "size": 0.20, "margin": 0.02}
-POSE_MAX = {"tilt": 0.30}
+POSE_MIN = {
+    "straight": config.MIN_STRAIGHTNESS,
+    "spread": config.MIN_SPREAD,
+    "size": config.MIN_HAND_SIZE,
+    "margin": config.MIN_BORDER_MARGIN,
+}
+POSE_MAX = {"tilt": config.MAX_TILT}
 
 vision = mp.tasks.vision
 RegionOfInterest = vision.InteractiveSegmenterRegionOfInterest
@@ -63,7 +61,7 @@ class GeometryAnalyzer:
         ))
 
     def __call__(self, image):
-        scale = min(1.0, MAX_SIDE / max(image.shape[:2]))
+        scale = min(1.0, config.MAX_IMAGE_SIDE / max(image.shape[:2]))
         if scale < 1:
             image = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
         rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
@@ -96,8 +94,8 @@ class GeometryAnalyzer:
     def segment(self, rgb, points):
         h, w = rgb.shape[:2]
         size = palm_length(points)
-        x0, y0 = np.maximum(points.min(axis=0) - CROP_MARGIN * size, 0).astype(int)
-        x1, y1 = np.minimum(points.max(axis=0) + CROP_MARGIN * size, (w, h)).astype(int)
+        x0, y0 = np.maximum(points.min(axis=0) - config.CROP_MARGIN * size, 0).astype(int)
+        x1, y1 = np.minimum(points.max(axis=0) + config.CROP_MARGIN * size, (w, h)).astype(int)
         crop = np.ascontiguousarray(rgb[y0:y1, x0:x1])
 
         cx, cy = points[PALM].mean(axis=0) - (x0, y0)
@@ -127,8 +125,8 @@ def contour_features(mask, points, palm_radius):
     for (a, b), middle, finger in zip(WIDTH_BONES, middles, BONE_FINGER):
         # Touching fingers leave no gap in the mask, so stop halfway to the next finger.
         nearest = np.linalg.norm(middles[BONE_FINGER != finger] - middle, axis=1).min()
-        widths.append(width_across(mask, middle, points[b] - points[a], min(FINGER_REACH * size, nearest / 2)))
-    palm = width_across(mask, (points[5] + points[17]) / 2, points[9] - points[0], PALM_REACH * size)
+        widths.append(width_across(mask, middle, points[b] - points[a], min(config.FINGER_REACH * size, nearest / 2)))
+    palm = width_across(mask, (points[5] + points[17]) / 2, points[9] - points[0], config.PALM_REACH * size)
     return np.array([*widths, palm, palm_radius]) / size
 
 
@@ -162,18 +160,18 @@ def straightness(points, finger):
 
 def near_skeleton(points, shape):
     region = np.zeros(shape, np.uint8)
-    wrist = points[0] - WRIST_CUT * (points[9] - points[0])
+    wrist = points[0] - config.WRIST_CUT * (points[9] - points[0])
     cv2.fillPoly(region, [cv2.convexHull(np.vstack([points[PALM], wrist]).astype(np.int32))], 1)
     for a, b in CONNECTIONS:
         cv2.line(region, tuple(points[a].astype(int)), tuple(points[b].astype(int)), 1)
-    radius = max(1, round(SKELETON_REACH * palm_length(points)))
+    radius = max(1, round(config.SKELETON_REACH * palm_length(points)))
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * radius + 1, 2 * radius + 1))
     return cv2.dilate(region, kernel).astype(bool)
 
 
 def finger_side(points, shape):
     axis = points[9] - points[0]
-    cut = points[0] - WRIST_CUT * axis
+    cut = points[0] - config.WRIST_CUT * axis
     ys, xs = np.mgrid[:shape[0], :shape[1]]
     return (xs - cut[0]) * axis[0] + (ys - cut[1]) * axis[1] > 0
 

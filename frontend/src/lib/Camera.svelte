@@ -1,6 +1,6 @@
 <script>
   import { onMount } from 'svelte'
-  import { analyzeFrame } from './api.js'
+  import { analyzeFrame, config } from './api.js'
 
   let { count, ondone, onerror, preview = true } = $props()
 
@@ -11,7 +11,6 @@
     [9, 13], [13, 14], [14, 15], [15, 16],
     [13, 17], [0, 17], [17, 18], [18, 19], [19, 20],
   ]
-  const PAUSE_MS = 500
 
   const CAMERA_ERRORS = {
     NotAllowedError: 'Brak dostępu do kamery. Zezwól przeglądarce na użycie kamery i spróbuj ponownie.',
@@ -79,7 +78,7 @@
       if (started && features) {
         samples.push(features)
         captured = samples.length
-        if (captured < count) await sleep(PAUSE_MS)
+        if (captured < count) await sleep(config.pauseMs)
       }
     }
     return samples
@@ -90,7 +89,7 @@
     canvas.width = video.videoWidth
     canvas.height = video.videoHeight
     canvas.getContext('2d').drawImage(video, 0, 0)
-    return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9))
+    return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', config.jpegQuality))
   }
 
   function draw(landmarks, contour, palm) {

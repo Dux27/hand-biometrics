@@ -3,7 +3,7 @@
   import Placeholder from './Placeholder.svelte'
   import Result from './Result.svelte'
   import Workspace from './Workspace.svelte'
-  import { getUsers, identify, verify, SCAN_SAMPLES } from './api.js'
+  import { config, getUsers, identify, verify } from './api.js'
   import { settings } from './settings.svelte.js'
 
   const MODES = {
@@ -96,7 +96,7 @@
 
   {#snippet stage()}
     {#if phase === 'scanning'}
-      <Camera count={SCAN_SAMPLES} ondone={scanned} onerror={showError} preview={settings.preview} />
+      <Camera count={config.scanSamples} ondone={scanned} onerror={showError} preview={settings.preview} />
     {:else if phase === 'done'}
       <Result {...result} />
     {:else}

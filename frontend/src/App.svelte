@@ -2,6 +2,7 @@
   import Database from './lib/Database.svelte'
   import Recognize from './lib/Recognize.svelte'
   import Register from './lib/Register.svelte'
+  import { loadConfig } from './lib/api.js'
 
   const TABS = [
     { label: 'Rejestracja', component: Register },
@@ -21,11 +22,22 @@
   </nav>
 </header>
 
-{#key current}
-  <current.component />
-{/key}
+{#await loadConfig()}
+  <p class="status">Łączenie z serwerem…</p>
+{:then}
+  {#key current}
+    <current.component />
+  {/key}
+{:catch error}
+  <p class="status">Nie można połączyć się z serwerem: {error.message}</p>
+{/await}
 
 <style>
+  .status {
+    padding: 1.25rem;
+    color: var(--muted);
+  }
+
   header {
     display: flex;
     align-items: center;
