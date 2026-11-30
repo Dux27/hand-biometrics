@@ -16,6 +16,7 @@ dependencies = [
 [project.scripts]
 hand_biometric = "hand_identification.cli:main"
 hand_web = "hand_identification.web:main"
+geometry_preview = "hand_identification.segmentation.preview:main"
 
 [build-system]
 requires = ["uv_build>=0.13.0,<0.14.0"]
