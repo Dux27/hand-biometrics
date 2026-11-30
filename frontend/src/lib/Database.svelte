@@ -30,10 +30,9 @@
 <Workspace>
   {#snippet side()}
     <h2>Baza danych</h2>
-    <p class="muted">
-      Zapisane są tylko wzorce dłoni (proporcje), bez zdjęć.
-      {#if users}<br />Zarejestrowane osoby: {users.length}{/if}
-    </p>
+    {#if users}
+      <p class="muted">Zarejestrowane osoby: {users.length}</p>
+    {/if}
     {#if message}
       <p>{message}</p>
     {/if}
