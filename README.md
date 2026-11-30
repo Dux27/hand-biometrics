@@ -6,7 +6,7 @@ templates. Only the proportions are stored (in `hands.db`), no photos.
 
 ## Run
 
-Needs [uv](https://docs.astral.sh/uv/) and Node.
+Needs [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/).
 
 ```
 cd frontend && npm install && npm run build && cd ..
