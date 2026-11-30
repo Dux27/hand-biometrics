@@ -34,7 +34,6 @@ POSE_MAX = {"tilt": config.MAX_TILT}
 vision = mp.tasks.vision
 RegionOfInterest = vision.InteractiveSegmenterRegionOfInterest
 
-
 @dataclass
 class HandGeometry:
     landmarks: np.ndarray
@@ -47,7 +46,6 @@ class HandGeometry:
     def pose_problems(self):
         return ([name for name, limit in POSE_MIN.items() if self.pose[name] < limit]
                 + [name for name, limit in POSE_MAX.items() if self.pose[name] > limit])
-
 
 class GeometryAnalyzer:
     def __init__(self):
@@ -108,15 +106,12 @@ class GeometryAnalyzer:
         # The segmenter can spill into the background, mostly between the fingers.
         return selected & near_skeleton(points, (h, w))
 
-
 def palm_length(points):
     return np.linalg.norm(points[9] - points[0])
-
 
 def skeleton_features(points):
     distances = np.linalg.norm(points[1:] - points[0], axis=1) / palm_length(points)
     return np.delete(distances, 8)  # landmark 9 is always at distance 1
-
 
 def contour_features(mask, points, palm_radius):
     size = palm_length(points)
@@ -129,14 +124,12 @@ def contour_features(mask, points, palm_radius):
     palm = width_across(mask, (points[5] + points[17]) / 2, points[9] - points[0], config.PALM_REACH * size)
     return np.array([*widths, palm, palm_radius]) / size
 
-
 def palm_circle(hand, points):
     palm = np.zeros_like(hand)
     cv2.fillPoly(palm, [cv2.convexHull(points[PALM].astype(np.int32))], 1)
     distance = cv2.distanceTransform(hand, cv2.DIST_L2, 5) * palm
     y, x = np.unravel_index(distance.argmax(), distance.shape)
     return (x, y), float(distance[y, x])
-
 
 def measure_pose(points, depth, shape):
     h, w = shape
@@ -152,11 +145,9 @@ def measure_pose(points, depth, shape):
         "margin": float(margin / min(h, w)),
     }
 
-
 def straightness(points, finger):
     along_bones = sum(np.linalg.norm(points[b] - points[a]) for a, b in zip(finger, finger[1:]))
     return float(np.linalg.norm(points[finger[-1]] - points[finger[0]]) / along_bones)
-
 
 def near_skeleton(points, shape):
     region = np.zeros(shape, np.uint8)
@@ -168,13 +159,11 @@ def near_skeleton(points, shape):
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * radius + 1, 2 * radius + 1))
     return cv2.dilate(region, kernel).astype(bool)
 
-
 def finger_side(points, shape):
     axis = points[9] - points[0]
     cut = points[0] - config.WRIST_CUT * axis
     ys, xs = np.mgrid[:shape[0], :shape[1]]
     return (xs - cut[0]) * axis[0] + (ys - cut[1]) * axis[1] > 0
-
 
 def width_across(mask, point, direction, reach):
     """Length of the run of mask pixels through `point`, perpendicular to `direction`."""
@@ -194,13 +183,11 @@ def width_across(mask, point, direction, reach):
     right = outside[outside > reach].min(initial=len(steps))
     return float(right - left - 1)
 
-
 def largest_blob(mask):
     count, labels, stats, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8))
     if count < 2:
         return None
     return (labels == stats[1:, cv2.CC_STAT_AREA].argmax() + 1).astype(np.uint8)
-
 
 def draw(image, geometry):
     out = image.copy()

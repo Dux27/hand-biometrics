@@ -11,15 +11,12 @@ ASCII = str.maketrans("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ", "acelnoszzACELNOSZ
 GREEN = (0, 255, 0)
 ORANGE = (0, 165, 255)
 
-
 def say(*lines):
     for line in lines:
         print(f" {line}")
 
-
 def clear_screen():
     print("\033[2J\033[H", end="")
-
 
 def menu_choice(allowed):
     while True:
@@ -28,12 +25,10 @@ def menu_choice(allowed):
             return choice
         say("Nieprawidłowy wybór.")
 
-
 def show_result(message):
     clear_screen()
     say(*message.splitlines(), "", "3. Wstecz")
     menu_choice({"3"})
-
 
 def capture(count):
     camera = cv2.VideoCapture(0)
@@ -78,7 +73,6 @@ def capture(count):
         cv2.destroyAllWindows()
     return np.array(samples)
 
-
 def registration():
     while True:
         clear_screen()
@@ -110,7 +104,6 @@ def registration():
             show_result(f"Błąd rejestracji: {error}")
         return
 
-
 def verification():
     users = database.list_users()
     clear_screen()
@@ -139,7 +132,6 @@ def verification():
         show_result(f"Weryfikacja: {name}\nWynik: {score:.2f} (próg {config.THRESHOLD})\n{status}")
     except RuntimeError as error:
         show_result(f"Błąd weryfikacji: {error}")
-
 
 def identification():
     users = database.list_users()
@@ -171,7 +163,6 @@ def identification():
     ranking = "\n".join(f"{name}: {score:.2f}" for score, name in scores)
     show_result(f"{headline}\nWyniki:\n{ranking}")
 
-
 def recognition():
     while True:
         clear_screen()
@@ -184,7 +175,6 @@ def recognition():
                 identification()
             case "3":
                 return
-
 
 def manage_database():
     while True:
@@ -211,7 +201,6 @@ def manage_database():
         else:
             show_result("Anulowano usuwanie.")
 
-
 def main():
     try:
         while True:
@@ -229,7 +218,6 @@ def main():
                     return
     except (KeyboardInterrupt, EOFError):
         say("", "Wyjście.")
-
 
 if __name__ == "__main__":
     main()

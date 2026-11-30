@@ -15,10 +15,8 @@ app = Flask(__name__, static_folder=FRONTEND, static_url_path="")
 analyzer = GeometryAnalyzer()
 analyzer_lock = threading.Lock()  # MediaPipe models are not thread-safe
 
-
 def error(message, status=400):
     return jsonify(error=message), status
-
 
 def read_samples(count):
     try:
@@ -29,13 +27,11 @@ def read_samples(count):
         return None
     return samples
 
-
 @app.get("/")
 def index():
     if not (FRONTEND / "index.html").is_file():
         return "Frontend not built: run `npm run build` in frontend/.", 503
     return app.send_static_file("index.html")
-
 
 @app.get("/api/config")
 def settings():
@@ -45,7 +41,6 @@ def settings():
         pauseMs=round(config.CAPTURE_PAUSE * 1000),
         jpegQuality=config.JPEG_QUALITY,
     )
-
 
 @app.post("/api/analyze")
 def analyze():
@@ -73,19 +68,16 @@ def analyze():
         hints=hints,
     )
 
-
 @app.get("/api/users")
 def users():
     return jsonify([{"name": name, "current": biometrics.is_current(template)}
                     for name, template in database.list_users()])
-
 
 @app.delete("/api/users/<path:name>")
 def delete(name):
     if not database.delete_user(name):
         return error("Nie ma takiego użytkownika.", 404)
     return jsonify(message=f"Usunięto użytkownika: {name}")
-
 
 @app.post("/api/register")
 def register():
@@ -101,7 +93,6 @@ def register():
         return error("Taki login już istnieje w bazie.", 409)
     return jsonify(message=f"Zarejestrowano użytkownika: {name}")
 
-
 @app.post("/api/verify")
 def verify():
     user = database.find_user(request.json.get("name"))
@@ -116,7 +107,6 @@ def verify():
         return error(f"Wzorzec {name} jest ze starszej wersji programu. Zarejestruj tę osobę ponownie.", 409)
     score = biometrics.match_score(samples, template)
     return jsonify(name=name, score=score, threshold=config.THRESHOLD, matched=score < config.THRESHOLD)
-
 
 @app.post("/api/identify")
 def identify():
@@ -136,10 +126,8 @@ def identify():
         ranking=[{"name": name, "score": score} for score, name in scores],
     )
 
-
 def main():
     app.run(host=config.HOST, port=config.PORT)
-
 
 if __name__ == "__main__":
     main()

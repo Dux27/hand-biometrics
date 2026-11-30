@@ -7,7 +7,6 @@ from hand_identification.geometry import GeometryAnalyzer, draw
 
 ROOT = Path(__file__).resolve().parents[2]
 
-
 def main():
     parser = argparse.ArgumentParser(description="Draw skeleton, contour and palm circle on photos")
     parser.add_argument("images", nargs="*", type=Path, help="defaults to the photos in img/")
@@ -24,7 +23,6 @@ def main():
             continue
         cv2.imwrite(str(out_dir / f"{path.stem}.jpg"), draw(image, geometry))
         print(f"{path.name}: palm radius {geometry.palm_radius:.0f} px")
-
 
 if __name__ == "__main__":
     main()

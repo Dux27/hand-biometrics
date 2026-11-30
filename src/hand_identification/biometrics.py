@@ -13,7 +13,6 @@ POSE_HINTS = {
     "margin": "Cała dłoń musi być w kadrze.",
 }
 
-
 def check_frame(geometry):
     """Features of a well posed hand (or None) and hints for the user."""
     if geometry is None:
@@ -23,7 +22,6 @@ def check_frame(geometry):
         hints = ["Nie udało się zmierzyć dłoni. Popraw ułożenie."]
     return (None if hints else geometry.features), hints
 
-
 def measured(geometry):
     features = geometry.features
     return (palm_length(geometry.landmarks) >= config.MIN_PALM_PIXELS
@@ -31,16 +29,13 @@ def measured(geometry):
             and (features <= config.MAX_FEATURE).all()
             and (features[SKELETON_FEATURES:] > 0).all())
 
-
 def is_current(template):
     return len(template) == FEATURE_COUNT
-
 
 def match_score(samples, template):
     difference = (np.median(samples, axis=0) - template) / config.FEATURE_SPREAD
     difference = np.minimum(np.abs(difference), config.MAX_FEATURE_DIFFERENCE)
     return float(np.sqrt(np.mean(difference**2)))
-
 
 def identify(samples, users):
     """Scores of all current templates, best first, and match / ambiguous / no_match."""
