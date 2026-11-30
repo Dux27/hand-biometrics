@@ -25,12 +25,10 @@
 <style>
   .result {
     min-width: 320px;
-    padding: 2rem 2.5rem;
-    border: 1px solid var(--border);
-    border-top: 4px solid var(--tone);
-    border-radius: 14px;
-    background: var(--surface);
-    text-align: center;
+    padding: 1.5rem;
+    border: 1px solid color-mix(in srgb, var(--tone) 45%, transparent);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--tone) 8%, var(--surface));
   }
 
   .success { --tone: var(--success); }
@@ -38,10 +36,9 @@
   .warning { --tone: var(--accent); }
 
   h3 {
-    margin: 0 0 0.75rem;
+    margin: 0 0 0.5rem;
     color: var(--tone);
-    font-size: 1.6rem;
-    letter-spacing: 0.04em;
+    font-size: 1.25rem;
   }
 
   p {
@@ -58,7 +55,7 @@
 
   td {
     padding: 0.4rem 0.5rem;
-    border-top: 1px solid var(--border);
+    border-top: 1px solid color-mix(in srgb, var(--tone) 25%, transparent);
   }
 
   td:last-child {
@@ -67,6 +64,6 @@
   }
 
   tr.best {
-    color: var(--accent);
+    font-weight: 600;
   }
 </style>

@@ -19,7 +19,7 @@
   .panel {
     padding: 1.5rem;
     border: 1px solid var(--border);
-    border-radius: 14px;
+    border-radius: 8px;
     background: var(--panel);
     overflow: auto;
   }
@@ -29,6 +29,5 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    background: radial-gradient(circle at center, #1a0f2a, var(--panel) 70%);
   }
 </style>

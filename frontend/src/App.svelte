@@ -33,7 +33,7 @@
     height: 64px;
     padding: 0 1.25rem;
     border-bottom: 1px solid var(--border);
-    background: linear-gradient(90deg, #1a0e2b, var(--background));
+    background: var(--panel);
   }
 
   h1 {
